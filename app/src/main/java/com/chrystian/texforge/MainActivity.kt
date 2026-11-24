@@ -548,7 +548,7 @@ fun NativePdfViewer(pdfFile: File?, onCompileNow: () -> Unit) {
                     Bitmap.Config.ARGB_8888
                 )
                 bmp.eraseColor(android.graphics.Color.WHITE)
-                page.render(bmp, null, null, PdfRenderer.PageRenderMode.MODE_RENDER_PRINT)
+                page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
                 page.close()
                 list.add(bmp)
             }
