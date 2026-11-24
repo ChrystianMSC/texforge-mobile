@@ -7,6 +7,8 @@ import android.os.Looper
 import android.util.Base64
 import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
+import android.webkit.ServiceWorkerClient
+import android.webkit.ServiceWorkerController
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -39,6 +41,28 @@ object LatexCompiler {
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(appContext))
             .build()
 
+        fun interceptAsset(request: WebResourceRequest): WebResourceResponse? {
+            val urlStr = request.url.toString()
+            if (urlStr.startsWith("https://appassets.androidplatform.net/")) {
+                val resp = assetLoader.shouldInterceptRequest(request.url)
+                if (resp != null && urlStr.endsWith(".wasm")) {
+                    resp.mimeType = "application/wasm"
+                }
+                return resp
+            }
+            return null
+        }
+
+        // Intercept requests originating from Web Workers / Service Workers
+        try {
+            ServiceWorkerController.getInstance().setServiceWorkerClient(object : ServiceWorkerClient() {
+                override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? {
+                    return interceptAsset(request)
+                }
+            })
+        } catch (_: Throwable) {
+        }
+
         webView = WebView(appContext).apply {
             settings.apply {
                 javaScriptEnabled = true
@@ -63,11 +87,7 @@ object LatexCompiler {
                     view: WebView,
                     request: WebResourceRequest
                 ): WebResourceResponse? {
-                    val urlStr = request.url.toString()
-                    if (urlStr.startsWith("https://appassets.androidplatform.net/")) {
-                        return assetLoader.shouldInterceptRequest(request.url)
-                    }
-                    return super.shouldInterceptRequest(view, request)
+                    return interceptAsset(request) ?: super.shouldInterceptRequest(view, request)
                 }
             }
 
@@ -136,7 +156,7 @@ object LatexCompiler {
             if (isCompiling.value) {
                 isCompiling.value = false
                 hasError.value = true
-                lastLog.value = "${lastLog.value}\n\n[TIMEOUT] Compilation timed out after 30s. Check if TeX packages or WASM worker failed to load."
+                lastLog.value = "${lastLog.value}\n\n[TIMEOUT] Compilation timed out after 30s."
             }
         }
         mainHandler.postDelayed(timeoutRunnable!!, 30_000L)
