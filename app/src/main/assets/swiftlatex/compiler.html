@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <script src="PdfTeXEngine.js"></script>
+</head>
+<body>
+<script>
+  const engine = new PdfTeXEngine();
+  let isReady = false;
+
+  engine.loadEngine().then(() => {
+    isReady = true;
+    if (window.TexBridge) window.TexBridge.onEngineReady();
+  }).catch(err => {
+    if (window.TexBridge) window.TexBridge.onCompileError("Engine init failed: " + err);
+  });
+
+  function arrayBufferToBase64(buffer) {
+    let binary = '';
+    const bytes = new Uint8Array(buffer);
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(binary);
+  }
+
+  window.compileLatex = async function(texBase64) {
+    if (!isReady) {
+      window.TexBridge.onCompileError("LaTeX engine is still loading, try again in 2 seconds.");
+      return;
+    }
+    try {
+      const texCode = decodeURIComponent(escape(atob(texBase64)));
+      engine.writeMemFSFile("main.tex", texCode);
+      engine.setEngineMainFile("main.tex");
+      const result = await engine.compileLaTeX();
+      if (result.status === 0 && result.pdf) {
+        const pdfB64 = arrayBufferToBase64(result.pdf);
+        window.TexBridge.onCompileSuccess(pdfB64, result.log || "Compiled successfully.");
+      } else {
+        window.TexBridge.onCompileError(result.log || "Unknown compilation error.");
+      }
+    } catch (e) {
+      window.TexBridge.onCompileError(String(e));
+    }
+  };
+</script>
+</body>
+</html>
