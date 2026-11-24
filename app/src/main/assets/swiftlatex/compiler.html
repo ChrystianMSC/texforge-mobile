@@ -5,13 +5,29 @@
 </head>
 <body>
 <script>
+  const BASE_ASSET_URL = "https://appassets.androidplatform.net/assets/swiftlatex/";
+
   function reportError(msg) {
     if (window.TexBridge) {
       window.TexBridge.onCompileError(String(msg));
     }
   }
 
-  window.onerror = function(message, source, lineno, colno, error) {
+  const NativeWorker = window.Worker;
+  window.Worker = function(scriptURL, options) {
+    let resolvedUrl = String(scriptURL);
+    if (!resolvedUrl.startsWith("http") && !resolvedUrl.startsWith("blob:")) {
+      resolvedUrl = BASE_ASSET_URL + resolvedUrl.replace(/^\.?\//, "");
+    }
+    console.log("Spawning WASM Worker: " + resolvedUrl);
+    const w = new NativeWorker(resolvedUrl, options);
+    w.addEventListener("error", function(e) {
+      reportError("Worker error: " + (e.message || e.filename || "Failed to load worker script"));
+    });
+    return w;
+  };
+
+  window.onerror = function(message, source, lineno) {
     reportError("JS Error: " + message + " (" + source + ":" + lineno + ")");
   };
 
@@ -26,10 +42,9 @@
 
   try {
     if (typeof PdfTeXEngine === "undefined") {
-      reportError("PdfTeXEngine.js failed to load or is empty.");
+      reportError("PdfTeXEngine.js failed to load.");
     } else {
       engine = new PdfTeXEngine();
-      // Garante endpoint HTTPS válido para pacotes .sty/.cls sob demanda
       if (typeof engine.setTexliveEndpoint === "function") {
         engine.setTexliveEndpoint("https://texlive2.swiftlatex.com/");
       }
@@ -56,7 +71,7 @@
 
   window.compileLatex = async function(texBase64) {
     if (!engine || !isReady) {
-      reportError("SwiftLaTeX WASM engine is not ready yet. Check internet connection for initial TeX package download or inspect Log.");
+      reportError("WASM engine still not initialized. Check the Log tab for details.");
       return;
     }
     try {
