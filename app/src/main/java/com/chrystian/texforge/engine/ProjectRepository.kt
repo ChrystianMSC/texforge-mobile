@@ -76,7 +76,7 @@ Concise summary of the methodology, system architecture, and experimental evalua
 \end{abstract}
 
 \section{Introduction}
-Write your introduction here. Inline math works seamlessly: $O(n \log n)$ and $\sum_{i=1}^{n} x_i$.
+Write your introduction here. Inline math works seamlessly: ${'$'}O(n \log n)$ and $\sum_{i=1}^{n} x_i$.
 
 \section{Methodology}
 \begin{equation}
