@@ -2,19 +2,47 @@
 <html>
 <head>
   <meta charset="utf-8" />
-  <script src="PdfTeXEngine.js"></script>
 </head>
 <body>
 <script>
-  const engine = new PdfTeXEngine();
+  function reportError(msg) {
+    if (window.TexBridge) {
+      window.TexBridge.onCompileError(String(msg));
+    }
+  }
+
+  window.onerror = function(message, source, lineno, colno, error) {
+    reportError("JS Error: " + message + " (" + source + ":" + lineno + ")");
+  };
+
+  window.addEventListener("unhandledrejection", function(event) {
+    reportError("Promise Rejection: " + (event.reason && event.reason.stack ? event.reason.stack : event.reason));
+  });
+</script>
+<script src="PdfTeXEngine.js"></script>
+<script>
+  let engine = null;
   let isReady = false;
 
-  engine.loadEngine().then(() => {
-    isReady = true;
-    if (window.TexBridge) window.TexBridge.onEngineReady();
-  }).catch(err => {
-    if (window.TexBridge) window.TexBridge.onCompileError("Engine init failed: " + err);
-  });
+  try {
+    if (typeof PdfTeXEngine === "undefined") {
+      reportError("PdfTeXEngine.js failed to load or is empty.");
+    } else {
+      engine = new PdfTeXEngine();
+      // Garante endpoint HTTPS válido para pacotes .sty/.cls sob demanda
+      if (typeof engine.setTexliveEndpoint === "function") {
+        engine.setTexliveEndpoint("https://texlive2.swiftlatex.com/");
+      }
+      engine.loadEngine().then(() => {
+        isReady = true;
+        if (window.TexBridge) window.TexBridge.onEngineReady();
+      }).catch(err => {
+        reportError("WASM loadEngine() failed: " + (err && err.stack ? err.stack : err));
+      });
+    }
+  } catch (e) {
+    reportError("Init exception: " + e);
+  }
 
   function arrayBufferToBase64(buffer) {
     let binary = '';
@@ -27,23 +55,28 @@
   }
 
   window.compileLatex = async function(texBase64) {
-    if (!isReady) {
-      window.TexBridge.onCompileError("LaTeX engine is still loading, try again in 2 seconds.");
+    if (!engine || !isReady) {
+      reportError("SwiftLaTeX WASM engine is not ready yet. Check internet connection for initial TeX package download or inspect Log.");
       return;
     }
     try {
-      const texCode = decodeURIComponent(escape(atob(texBase64)));
+      const binaryStr = atob(texBase64);
+      const bytes = new Uint8Array(binaryStr.length);
+      for (let i = 0; i < binaryStr.length; i++) bytes[i] = binaryStr.charCodeAt(i);
+      const texCode = new TextDecoder("utf-8").decode(bytes);
+
       engine.writeMemFSFile("main.tex", texCode);
       engine.setEngineMainFile("main.tex");
+
       const result = await engine.compileLaTeX();
-      if (result.status === 0 && result.pdf) {
+      if (result && result.status === 0 && result.pdf) {
         const pdfB64 = arrayBufferToBase64(result.pdf);
         window.TexBridge.onCompileSuccess(pdfB64, result.log || "Compiled successfully.");
       } else {
-        window.TexBridge.onCompileError(result.log || "Unknown compilation error.");
+        reportError((result && result.log) ? result.log : "Compilation returned status " + (result ? result.status : "null"));
       }
     } catch (e) {
-      window.TexBridge.onCompileError(String(e));
+      reportError("Compile exception: " + (e && e.stack ? e.stack : e));
     }
   };
 </script>

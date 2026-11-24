@@ -5,7 +5,9 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
+import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -18,13 +20,14 @@ import java.io.File
 object LatexCompiler {
     val isEngineReady = mutableStateOf(false)
     val isCompiling = mutableStateOf(false)
-    val lastLog = mutableStateOf("Ready to compile.")
+    val lastLog = mutableStateOf("Initializing SwiftLaTeX WASM engine...")
     val hasError = mutableStateOf(false)
 
     private var webView: WebView? = null
     private var outputPdfFile: File? = null
     private var onPdfReadyCallback: ((File) -> Unit)? = null
     private val mainHandler = Handler(Looper.getMainLooper())
+    private var timeoutRunnable: Runnable? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     fun init(context: Context) {
@@ -42,6 +45,17 @@ object LatexCompiler {
                 domStorageEnabled = true
                 allowFileAccess = true
                 cacheMode = WebSettings.LOAD_DEFAULT
+                mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            }
+
+            webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
+                    val line = "[${consoleMessage.messageLevel()}] ${consoleMessage.message()}"
+                    mainHandler.post {
+                        lastLog.value = "${lastLog.value}\n$line"
+                    }
+                    return true
+                }
             }
 
             webViewClient = object : WebViewClient() {
@@ -49,7 +63,11 @@ object LatexCompiler {
                     view: WebView,
                     request: WebResourceRequest
                 ): WebResourceResponse? {
-                    return assetLoader.shouldInterceptRequest(request.url)
+                    val urlStr = request.url.toString()
+                    if (urlStr.startsWith("https://appassets.androidplatform.net/")) {
+                        return assetLoader.shouldInterceptRequest(request.url)
+                    }
+                    return super.shouldInterceptRequest(view, request)
                 }
             }
 
@@ -58,12 +76,14 @@ object LatexCompiler {
                 fun onEngineReady() {
                     mainHandler.post {
                         isEngineReady.value = true
+                        hasError.value = false
                         lastLog.value = "SwiftLaTeX WASM engine ready."
                     }
                 }
 
                 @JavascriptInterface
                 fun onCompileSuccess(pdfBase64: String, log: String) {
+                    cancelTimeout()
                     try {
                         val bytes = Base64.decode(pdfBase64, Base64.DEFAULT)
                         val target = outputPdfFile ?: return
@@ -81,6 +101,7 @@ object LatexCompiler {
 
                 @JavascriptInterface
                 fun onCompileError(log: String) {
+                    cancelTimeout()
                     mainHandler.post {
                         isCompiling.value = false
                         hasError.value = true
@@ -93,13 +114,41 @@ object LatexCompiler {
         }
     }
 
+    private fun cancelTimeout() {
+        timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+        timeoutRunnable = null
+    }
+
     fun compile(texSource: String, onSuccess: (File) -> Unit) {
-        val view = webView ?: return
+        val view = webView
+        if (view == null) {
+            hasError.value = true
+            lastLog.value = "Compiler WebView not initialized."
+            return
+        }
+
         isCompiling.value = true
         hasError.value = false
         onPdfReadyCallback = onSuccess
 
+        cancelTimeout()
+        timeoutRunnable = Runnable {
+            if (isCompiling.value) {
+                isCompiling.value = false
+                hasError.value = true
+                lastLog.value = "${lastLog.value}\n\n[TIMEOUT] Compilation timed out after 30s. Check if TeX packages or WASM worker failed to load."
+            }
+        }
+        mainHandler.postDelayed(timeoutRunnable!!, 30_000L)
+
         val encoded = Base64.encodeToString(texSource.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
-        view.evaluateJavascript("window.compileLatex('$encoded')", null)
+        view.evaluateJavascript("window.compileLatex('$encoded')") { ret ->
+            if (ret == null) {
+                cancelTimeout()
+                isCompiling.value = false
+                hasError.value = true
+                lastLog.value = "JS bridge call returned null (compiler.html not loaded)."
+            }
+        }
     }
 }
