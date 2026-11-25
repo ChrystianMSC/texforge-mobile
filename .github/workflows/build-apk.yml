@@ -25,15 +25,97 @@ jobs:
       - name: Dar permissão ao gradlew
         run: chmod +x gradlew
 
-      - name: Gerar swiftlatexpdftex.fmt offline
+      - name: Gerar swiftlatexpdftex.fmt compativel com SwiftLaTeX 0.3.0
         run: |
+          rm -f app/src/main/assets/swiftlatex/swiftlatexpdftex.fmt
+          mkdir -p /tmp/fmt_gen
+          
+          # 1. Tentar mirrors ativos do dump original TeX Live 2020 (format 10)
+          for url in \
+            "https://texlive2.swiftlatex.com/pdftex/10/swiftlatexpdftex.fmt" \
+            "https://raw.githubusercontent.com/nicola-m/swiftlatex-texlive/main/pdftex/10/swiftlatexpdftex.fmt" \
+            "https://raw.githubusercontent.com/TeXlyre/texlyre-texlive/main/pdftex/10/swiftlatexpdftex.fmt" \
+            "https://cdn.jsdelivr.net/gh/nicola-m/swiftlatex-texlive@main/pdftex/10/swiftlatexpdftex.fmt"; do
+            if curl -fsSL --max-time 20 "$url" -o /tmp/fmt_gen/swiftlatexpdftex.fmt; then
+              SIZE=$(stat -c%s /tmp/fmt_gen/swiftlatexpdftex.fmt)
+              if [ "$SIZE" -gt 500000 ]; then
+                echo "Downloaded authentic format file ($SIZE bytes) from $url"
+                cp /tmp/fmt_gen/swiftlatexpdftex.fmt app/src/main/assets/swiftlatex/swiftlatexpdftex.fmt
+                break
+              fi
+            fi
+          done
+
+          # 2. Se nenhum mirror responder, compilar o .fmt usando o proprio swiftlatexpdftex.wasm via Node.js (-ini)
           if [ ! -f app/src/main/assets/swiftlatex/swiftlatexpdftex.fmt ]; then
+            echo "Generating format file using SwiftLaTeX WASM -ini..."
             sudo apt-get update -qq
             sudo apt-get install -y -qq texlive-latex-base texlive-latex-recommended texlive-fonts-recommended
-            mkdir -p /tmp/fmt_build && cd /tmp/fmt_build
-            pdftex -ini -interaction=nonstopmode -jobname=swiftlatexpdftex "&pdftex" latex.ltx </dev/null || true
-            cp -v swiftlatexpdftex.fmt "$GITHUB_WORKSPACE/app/src/main/assets/swiftlatex/swiftlatexpdftex.fmt"
+            cp app/src/main/assets/swiftlatex/swiftlatexpdftex.js /tmp/fmt_gen/
+            cp app/src/main/assets/swiftlatex/swiftlatexpdftex.wasm /tmp/fmt_gen/
+            node -e '
+              const fs = require("fs");
+              const path = require("path");
+              const { execSync } = require("child_process");
+              process.chdir("/tmp/fmt_gen");
+              
+              // Localiza todos os arquivos base do LaTeX (latex.ltx, fonttext.cfg, hyphen.cfg, etc.)
+              const texFiles = execSync("kpsewhich -expand-path=\$TEXMFDIST/tex/latex/base:\$TEXMFDIST/tex/generic/config:\$TEXMFDIST/tex/generic/hyphen:\$TEXMFDIST/tex/plain/base").toString().trim().split(":");
+              
+              global.self = global;
+              global.importScripts = () => {};
+              global.XMLHttpRequest = function() {
+                this.open = (m, u) => { this.url = u; };
+                this.send = () => {
+                  const base = path.basename(this.url);
+                  let found = null;
+                  try { found = execSync("kpsewhich " + base).toString().trim(); } catch (_) {}
+                  if (found && fs.existsSync(found)) {
+                    this.status = 200;
+                    const buf = fs.readFileSync(found);
+                    this.response = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+                  } else {
+                    this.status = 404;
+                  }
+                };
+              };
+
+              const origJs = fs.readFileSync("swiftlatexpdftex.js", "utf8");
+              // Invoca o modulo Emscripten em modo -ini para gerar swiftlatexpdftex.fmt
+              const Module = {
+                arguments: ["-ini", "-interaction=nonstopmode", "-jobname=swiftlatexpdftex", "&pdftex", "latex.ltx"],
+                locateFile: (p) => path.join("/tmp/fmt_gen", p),
+                print: (s) => console.log(s),
+                printErr: (s) => console.error(s),
+                onRuntimeInitialized: () => {
+                  try {
+                    const fmtData = Module.FS.readFile("swiftlatexpdftex.fmt");
+                    fs.writeFileSync("/tmp/fmt_gen/swiftlatexpdftex.fmt", Buffer.from(fmtData));
+                    console.log("Generated swiftlatexpdftex.fmt size:", fmtData.length);
+                  } catch (e) {
+                    console.error("Failed reading generated fmt:", e);
+                  }
+                }
+              };
+              global.Module = Module;
+              eval(origJs);
+            '
+            if [ -f /tmp/fmt_gen/swiftlatexpdftex.fmt ]; then
+              cp -v /tmp/fmt_gen/swiftlatexpdftex.fmt app/src/main/assets/swiftlatex/swiftlatexpdftex.fmt
+            fi
           fi
+          ls -lh app/src/main/assets/swiftlatex/swiftlatexpdftex.fmt
+
+            - name: Empacotar classes e fontes essenciais do TeX Live
+        run: |
+          mkdir -p app/src/main/assets/texlive
+          TEXDIR="/usr/share/texlive/texmf-dist"
+          if [ -d "$TEXDIR" ]; then
+            find "$TEXDIR/tex/latex/base" "$TEXDIR/tex/latex/geometry" "$TEXDIR/tex/latex/amsmath" "$TEXDIR/tex/latex/amsfonts" "$TEXDIR/tex/latex/hyperref" "$TEXDIR/tex/latex/enumitem" "$TEXDIR/tex/latex/titlesec" "$TEXDIR/tex/latex/preprint" "$TEXDIR/tex/latex/graphics" "$TEXDIR/tex/latex/tools" "$TEXDIR/tex/latex/url" "$TEXDIR/tex/generic/iftex" "$TEXDIR/tex/generic/infwarerr" "$TEXDIR/tex/generic/kvdefinekeys" "$TEXDIR/tex/generic/kvsetkeys" "$TEXDIR/tex/generic/ltxcmds" "$TEXDIR/tex/generic/pdftexcmds" "$TEXDIR/tex/generic/etexcmds" "$TEXDIR/tex/generic/intcalc" "$TEXDIR/tex/generic/bitset" "$TEXDIR/tex/generic/bigintcalc" "$TEXDIR/tex/generic/uniquecounter" "$TEXDIR/tex/generic/gettitlestring" "$TEXDIR/tex/generic/stringenc" "$TEXDIR/fonts/tfm/public/cm" "$TEXDIR/fonts/type1/public/amsfonts/cm" -type f 2>/dev/null | while read f; do
+              cp -n "$f" app/src/main/assets/texlive/
+            done
+          fi
+          echo "Bundled $(ls app/src/main/assets/texlive | wc -l) TeX assets"
 
       - name: Compilar Debug APK
         run: ./gradlew assembleDebug

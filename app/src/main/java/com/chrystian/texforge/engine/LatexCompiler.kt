@@ -49,29 +49,37 @@ object LatexCompiler {
 
         fun interceptAsset(request: WebResourceRequest): WebResourceResponse? {
             val urlStr = request.url.toString()
-            if (urlStr.endsWith("/swiftlatexpdftex.fmt")) {
+            val fileName = request.url.lastPathSegment ?: ""
+
+            // Serve bundled format dump
+            if (fileName == "swiftlatexpdftex.fmt") {
                 return try {
                     val stream = appContext.assets.open("swiftlatex/swiftlatexpdftex.fmt")
-                    WebResourceResponse(
-                        "application/octet-stream",
-                        null,
-                        200,
-                        "OK",
-                        corsHeaders,
-                        stream
-                    )
+                    WebResourceResponse("application/octet-stream", null, 200, "OK", corsHeaders, stream)
                 } catch (_: Exception) {
                     null
                 }
             }
+
+            // Serve bundled TeX Live packages/fonts (.cls, .sty, .tfm, .pfb, .fd, .def, .cfg, .clo)
+            if (fileName.isNotEmpty() && urlStr.contains("/assets/swiftlatex/") &&
+                fileName != "compiler.html" && fileName != "PdfTeXEngine.js" &&
+                fileName != "swiftlatexpdftex.js" && fileName != "swiftlatexpdftex.wasm"
+            ) {
+                try {
+                    val stream = appContext.assets.open("texlive/$fileName")
+                    return WebResourceResponse("application/octet-stream", null, 200, "OK", corsHeaders, stream)
+                } catch (_: Exception) {
+                }
+            }
+
             if (urlStr.startsWith("https://appassets.androidplatform.net/")) {
                 val resp = assetLoader.shouldInterceptRequest(request.url)
                 if (resp != null) {
                     if (urlStr.endsWith(".wasm")) {
                         resp.mimeType = "application/wasm"
                     }
-                    val mergedHeaders = (resp.responseHeaders ?: emptyMap()) + corsHeaders
-                    resp.responseHeaders = mergedHeaders
+                    resp.responseHeaders = (resp.responseHeaders ?: emptyMap()) + corsHeaders
                 }
                 return resp
             }
