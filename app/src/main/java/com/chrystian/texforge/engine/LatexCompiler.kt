@@ -41,27 +41,43 @@ object LatexCompiler {
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(appContext))
             .build()
 
+        val corsHeaders = mapOf(
+            "Access-Control-Allow-Origin" to "*",
+            "Access-Control-Allow-Methods" to "GET, POST, OPTIONS",
+            "Access-Control-Allow-Headers" to "*"
+        )
+
         fun interceptAsset(request: WebResourceRequest): WebResourceResponse? {
             val urlStr = request.url.toString()
             if (urlStr.endsWith("/swiftlatexpdftex.fmt")) {
                 return try {
                     val stream = appContext.assets.open("swiftlatex/swiftlatexpdftex.fmt")
-                    WebResourceResponse("application/octet-stream", null, stream)
+                    WebResourceResponse(
+                        "application/octet-stream",
+                        null,
+                        200,
+                        "OK",
+                        corsHeaders,
+                        stream
+                    )
                 } catch (_: Exception) {
                     null
                 }
             }
             if (urlStr.startsWith("https://appassets.androidplatform.net/")) {
                 val resp = assetLoader.shouldInterceptRequest(request.url)
-                if (resp != null && urlStr.endsWith(".wasm")) {
-                    resp.mimeType = "application/wasm"
+                if (resp != null) {
+                    if (urlStr.endsWith(".wasm")) {
+                        resp.mimeType = "application/wasm"
+                    }
+                    val mergedHeaders = (resp.responseHeaders ?: emptyMap()) + corsHeaders
+                    resp.responseHeaders = mergedHeaders
                 }
                 return resp
             }
             return null
         }
 
-        // Intercept requests originating from Web Workers / Service Workers
         try {
             ServiceWorkerController.getInstance().setServiceWorkerClient(object : ServiceWorkerClient() {
                 override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? {
