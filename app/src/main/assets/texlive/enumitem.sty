@@ -2,12 +2,35 @@
 \ProvidesPackage{enumitem}[2020/01/01 Standalone enumitem for SwiftLaTeX]
 \DeclareOption*{\relax}
 \ProcessOptions\relax
+
+\let\orig@itemize\itemize
+\let\endorig@itemize\enditemize
+\renewenvironment{itemize}[1][]{%
+  \orig@itemize
+  \setlength{\itemsep}{1pt}%
+  \setlength{\parskip}{0pt}%
+  \setlength{\parsep}{0pt}%
+}{%
+  \endorig@itemize
+}
+
+\let\orig@enumerate\enumerate
+\let\endorig@enumerate\endenumerate
+\renewenvironment{enumerate}[1][]{%
+  \orig@enumerate
+  \setlength{\itemsep}{1pt}%
+  \setlength{\parskip}{0pt}%
+  \setlength{\parsep}{0pt}%
+}{%
+  \endorig@enumerate
+}
+
 \newcommand{\setlist}[2][]{}
 \newcommand{\setlistdepth}[1]{}
 \newcommand{\newlist}[3]{%
-  \newenvironment{#1}{\begin{itemize}}{\end{itemize}}%
+  \newenvironment{#1}[1][]{\begin{itemize}}{\end{itemize}}%
 }
 \newcommand{\renewlist}[3]{%
-  \renewenvironment{#1}{\begin{itemize}}{\end{itemize}}%
+  \renewenvironment{#1}[1][]{\begin{itemize}}{\end{itemize}}%
 }
 \endinput
