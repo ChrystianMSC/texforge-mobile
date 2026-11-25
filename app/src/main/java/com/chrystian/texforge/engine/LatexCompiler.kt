@@ -18,6 +18,8 @@ import android.webkit.WebViewClient
 import androidx.compose.runtime.mutableStateOf
 import androidx.webkit.WebViewAssetLoader
 import java.io.File
+import java.io.FileInputStream
+import java.io.InputStream
 
 object LatexCompiler {
     val isEngineReady = mutableStateOf(false)
@@ -27,15 +29,29 @@ object LatexCompiler {
 
     private var webView: WebView? = null
     private var outputPdfFile: File? = null
+    private var cachedFormatFile: File? = null
     private var onPdfReadyCallback: ((File) -> Unit)? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private var timeoutRunnable: Runnable? = null
+
+    private fun openFormatStream(context: Context): InputStream? {
+        try {
+            return context.assets.open("swiftlatex/swiftlatexpdftex.fmt")
+        } catch (_: Exception) {
+        }
+        val fmt = cachedFormatFile
+        if (fmt != null && fmt.exists() && fmt.length() > 100_000L) {
+            return FileInputStream(fmt)
+        }
+        return null
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     fun init(context: Context) {
         if (webView != null) return
         val appContext = context.applicationContext
         outputPdfFile = File(appContext.cacheDir, "output.pdf")
+        cachedFormatFile = File(appContext.filesDir, "swiftlatexpdftex.fmt")
 
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(appContext))
@@ -54,17 +70,13 @@ object LatexCompiler {
             val urlStr = request.url.toString()
             val fileName = request.url.lastPathSegment ?: ""
 
-            // Serve bundled format dump
             if (fileName == "swiftlatexpdftex.fmt") {
-                return try {
-                    val stream = appContext.assets.open("swiftlatex/swiftlatexpdftex.fmt")
-                    WebResourceResponse("application/octet-stream", null, 200, "OK", headersFor(fileName), stream)
-                } catch (_: Exception) {
-                    null
+                val stream = openFormatStream(appContext)
+                if (stream != null) {
+                    return WebResourceResponse("application/octet-stream", null, 200, "OK", headersFor(fileName), stream)
                 }
             }
 
-            // Serve bundled TeX Live packages/fonts (.cls, .sty, .tfm, .pfb, .fd, .def, .cfg, .clo)
             if (fileName.isNotEmpty() && urlStr.contains("/assets/swiftlatex/") &&
                 fileName != "compiler.html" && fileName != "PdfTeXEngine.js" &&
                 fileName != "swiftlatexpdftex.js" && fileName != "swiftlatexpdftex.wasm"
@@ -127,6 +139,34 @@ object LatexCompiler {
             }
 
             addJavascriptInterface(object {
+                @JavascriptInterface
+                fun hasValidFormat(): Boolean {
+                    val s = openFormatStream(appContext)
+                    return if (s != null) {
+                        s.close()
+                        true
+                    } else {
+                        false
+                    }
+                }
+
+                @JavascriptInterface
+                fun clearCachedFormat() {
+                    cachedFormatFile?.delete()
+                }
+
+                @JavascriptInterface
+                fun saveGeneratedFormat(fmtBase64: String) {
+                    try {
+                        val bytes = Base64.decode(fmtBase64, Base64.DEFAULT)
+                        if (bytes.size > 100_000) {
+                            cachedFormatFile?.writeBytes(bytes)
+                        }
+                    } catch (e: Exception) {
+                        onCompileError("Failed to save generated format: ${e.message}")
+                    }
+                }
+
                 @JavascriptInterface
                 fun onEngineReady() {
                     mainHandler.post {

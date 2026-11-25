@@ -25,10 +25,6 @@
     });
     return w;
   };
-
-  window.onerror = function(message, source, lineno) {
-    reportError("JS Error: " + message + " (" + source + ":" + lineno + ")");
-  };
 </script>
 <script>var module = { exports: {} }; var exports = module.exports;</script>
 <script src="PdfTeXEngine.js"></script>
@@ -36,30 +32,6 @@
 <script>
   let engine = null;
   let isReady = false;
-
-  (async function initEngine() {
-    try {
-      if (typeof PdfTeXEngine === "undefined") {
-        reportError("PdfTeXEngine.js failed to load.");
-        return;
-      }
-      engine = new PdfTeXEngine();
-      await engine.loadEngine();
-
-      const fmtResp = await fetch(BASE_ASSET_URL + "swiftlatexpdftex.fmt");
-      if (fmtResp.ok) {
-        const fmtBuf = await fmtResp.arrayBuffer();
-        if (fmtBuf.byteLength > 100000) {
-          engine.writeMemFSFile("swiftlatexpdftex.fmt", new Uint8Array(fmtBuf));
-        }
-      }
-
-      isReady = true;
-      if (window.TexBridge) window.TexBridge.onEngineReady();
-    } catch (e) {
-      reportError("Init exception: " + (e && e.stack ? e.stack : e));
-    }
-  })();
 
   function arrayBufferToBase64(buffer) {
     let binary = '';
@@ -71,9 +43,50 @@
     return btoa(binary);
   }
 
+  async function buildFormatInWorker() {
+    return new Promise((resolve, reject) => {
+      const w = new Worker("swiftlatexpdftex.js");
+      w.onmessage = function(ev) {
+        const data = ev.data || {};
+        if (data.result === "ok" && !data.cmd) {
+          w.postMessage({ cmd: "compileformat" });
+        } else if (data.cmd === "compile") {
+          w.terminate();
+          if (data.result === "ok" && data.pdf && data.pdf.byteLength > 100000) {
+            resolve(data.pdf);
+          } else {
+            reject(data.log || "Format generation returned empty/invalid output");
+          }
+        }
+      };
+      w.onerror = (e) => reject(e.message || "Worker error during format build");
+    });
+  }
+
+  (async function initEngine() {
+    try {
+      const hasValidFmt = window.TexBridge && window.TexBridge.hasValidFormat();
+      if (!hasValidFmt) {
+        console.log("Building native SwiftLaTeX format dump...");
+        const fmtBuffer = await buildFormatInWorker();
+        const fmtB64 = arrayBufferToBase64(fmtBuffer);
+        if (window.TexBridge) {
+          window.TexBridge.saveGeneratedFormat(fmtB64);
+        }
+      }
+
+      engine = new PdfTeXEngine();
+      await engine.loadEngine();
+      isReady = true;
+      if (window.TexBridge) window.TexBridge.onEngineReady();
+    } catch (e) {
+      reportError("Format/Engine init failed:\n" + (e && e.stack ? e.stack : e));
+    }
+  })();
+
   window.compileLatex = async function(texBase64) {
     if (!engine || !isReady) {
-      reportError("WASM engine is still initializing.");
+      reportError("WASM engine is not ready. Inspect the Log tab above for the format initialization error.");
       return;
     }
     try {
@@ -90,6 +103,9 @@
         const pdfB64 = arrayBufferToBase64(result.pdf);
         window.TexBridge.onCompileSuccess(pdfB64, result.log || "Compiled successfully.");
       } else {
+        if (window.TexBridge && String(result && result.log).includes("Fatal format file error")) {
+          window.TexBridge.clearCachedFormat();
+        }
         reportError((result && result.log) ? result.log : "Compilation returned status " + (result ? result.status : "null"));
       }
     } catch (e) {
