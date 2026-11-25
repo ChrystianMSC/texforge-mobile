@@ -25,6 +25,16 @@ jobs:
       - name: Dar permissão ao gradlew
         run: chmod +x gradlew
 
+      - name: Gerar swiftlatexpdftex.fmt offline
+        run: |
+          if [ ! -f app/src/main/assets/swiftlatex/swiftlatexpdftex.fmt ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq texlive-latex-base texlive-latex-recommended texlive-fonts-recommended
+            mkdir -p /tmp/fmt_build && cd /tmp/fmt_build
+            pdftex -ini -interaction=nonstopmode -jobname=swiftlatexpdftex "&pdftex" latex.ltx </dev/null || true
+            cp -v swiftlatexpdftex.fmt "$GITHUB_WORKSPACE/app/src/main/assets/swiftlatex/swiftlatexpdftex.fmt"
+          fi
+
       - name: Compilar Debug APK
         run: ./gradlew assembleDebug
 

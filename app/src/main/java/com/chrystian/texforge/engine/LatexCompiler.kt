@@ -43,6 +43,14 @@ object LatexCompiler {
 
         fun interceptAsset(request: WebResourceRequest): WebResourceResponse? {
             val urlStr = request.url.toString()
+            if (urlStr.endsWith("/swiftlatexpdftex.fmt")) {
+                return try {
+                    val stream = appContext.assets.open("swiftlatex/swiftlatexpdftex.fmt")
+                    WebResourceResponse("application/octet-stream", null, stream)
+                } catch (_: Exception) {
+                    null
+                }
+            }
             if (urlStr.startsWith("https://appassets.androidplatform.net/")) {
                 val resp = assetLoader.shouldInterceptRequest(request.url)
                 if (resp != null && urlStr.endsWith(".wasm")) {

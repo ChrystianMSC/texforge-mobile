@@ -19,7 +19,6 @@
     if (!resolvedUrl.startsWith("http") && !resolvedUrl.startsWith("blob:")) {
       resolvedUrl = BASE_ASSET_URL + resolvedUrl.replace(/^\.?\//, "");
     }
-    console.log("Spawning WASM Worker: " + resolvedUrl);
     const w = new NativeWorker(resolvedUrl, options);
     w.addEventListener("error", function(e) {
       reportError("Worker error: " + (e.message || e.filename || "Failed to load worker script"));
@@ -30,10 +29,6 @@
   window.onerror = function(message, source, lineno) {
     reportError("JS Error: " + message + " (" + source + ":" + lineno + ")");
   };
-
-  window.addEventListener("unhandledrejection", function(event) {
-    reportError("Promise Rejection: " + (event.reason && event.reason.stack ? event.reason.stack : event.reason));
-  });
 </script>
 <script>var module = { exports: {} }; var exports = module.exports;</script>
 <script src="PdfTeXEngine.js"></script>
@@ -42,24 +37,29 @@
   let engine = null;
   let isReady = false;
 
-  try {
-    if (typeof PdfTeXEngine === "undefined") {
-      reportError("PdfTeXEngine.js failed to load.");
-    } else {
-      engine = new PdfTeXEngine();
-      if (typeof engine.setTexliveEndpoint === "function") {
-        engine.setTexliveEndpoint("https://texlive2.swiftlatex.com/");
+  (async function initEngine() {
+    try {
+      if (typeof PdfTeXEngine === "undefined") {
+        reportError("PdfTeXEngine.js failed to load.");
+        return;
       }
-      engine.loadEngine().then(() => {
-        isReady = true;
-        if (window.TexBridge) window.TexBridge.onEngineReady();
-      }).catch(err => {
-        reportError("WASM loadEngine() failed: " + (err && err.stack ? err.stack : err));
-      });
+      engine = new PdfTeXEngine();
+      await engine.loadEngine();
+
+      const fmtResp = await fetch(BASE_ASSET_URL + "swiftlatexpdftex.fmt");
+      if (fmtResp.ok) {
+        const fmtBuf = await fmtResp.arrayBuffer();
+        if (fmtBuf.byteLength > 100000) {
+          engine.writeMemFSFile("swiftlatexpdftex.fmt", new Uint8Array(fmtBuf));
+        }
+      }
+
+      isReady = true;
+      if (window.TexBridge) window.TexBridge.onEngineReady();
+    } catch (e) {
+      reportError("Init exception: " + (e && e.stack ? e.stack : e));
     }
-  } catch (e) {
-    reportError("Init exception: " + e);
-  }
+  })();
 
   function arrayBufferToBase64(buffer) {
     let binary = '';
@@ -73,7 +73,7 @@
 
   window.compileLatex = async function(texBase64) {
     if (!engine || !isReady) {
-      reportError("WASM engine still not initialized. Check the Log tab for details.");
+      reportError("WASM engine is still initializing.");
       return;
     }
     try {
