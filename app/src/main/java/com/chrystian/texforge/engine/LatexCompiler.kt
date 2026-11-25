@@ -41,10 +41,13 @@ object LatexCompiler {
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(appContext))
             .build()
 
-        val corsHeaders = mapOf(
+        fun headersFor(name: String): Map<String, String> = mapOf(
             "Access-Control-Allow-Origin" to "*",
             "Access-Control-Allow-Methods" to "GET, POST, OPTIONS",
-            "Access-Control-Allow-Headers" to "*"
+            "Access-Control-Allow-Headers" to "*",
+            "Access-Control-Expose-Headers" to "fileid, pkid",
+            "fileid" to name.replace("/", "_"),
+            "pkid" to name.replace("/", "_")
         )
 
         fun interceptAsset(request: WebResourceRequest): WebResourceResponse? {
@@ -55,7 +58,7 @@ object LatexCompiler {
             if (fileName == "swiftlatexpdftex.fmt") {
                 return try {
                     val stream = appContext.assets.open("swiftlatex/swiftlatexpdftex.fmt")
-                    WebResourceResponse("application/octet-stream", null, 200, "OK", corsHeaders, stream)
+                    WebResourceResponse("application/octet-stream", null, 200, "OK", headersFor(fileName), stream)
                 } catch (_: Exception) {
                     null
                 }
@@ -68,7 +71,7 @@ object LatexCompiler {
             ) {
                 try {
                     val stream = appContext.assets.open("texlive/$fileName")
-                    return WebResourceResponse("application/octet-stream", null, 200, "OK", corsHeaders, stream)
+                    return WebResourceResponse("application/octet-stream", null, 200, "OK", headersFor(fileName), stream)
                 } catch (_: Exception) {
                 }
             }
@@ -79,7 +82,7 @@ object LatexCompiler {
                     if (urlStr.endsWith(".wasm")) {
                         resp.mimeType = "application/wasm"
                     }
-                    resp.responseHeaders = (resp.responseHeaders ?: emptyMap()) + corsHeaders
+                    resp.responseHeaders = (resp.responseHeaders ?: emptyMap()) + headersFor(fileName)
                 }
                 return resp
             }
