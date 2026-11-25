@@ -9,24 +9,28 @@
 %% This is a generated file.
 %% 
 %% Project: pdftexcmds
-%% Version: 2011/11/29 v0.20
+%% Version: 2019/11/24 v0.31
 %% 
-%% Copyright (C) 2007, 2009-2011 by
-%%    Heiko Oberdiek <heiko.oberdiek at googlemail.com>
+%% Copyright (C)
+%%    2007, 2009-2011  Heiko Oberdiek
+%%    2016-2019        Oberdiek Package Support Group
 %% 
 %% This work may be distributed and/or modified under the
 %% conditions of the LaTeX Project Public License, either
 %% version 1.3c of this license or (at your option) any later
 %% version. This version of this license is in
-%%    http://www.latex-project.org/lppl/lppl-1-3c.txt
+%%    https://www.latex-project.org/lppl/lppl-1-3c.txt
 %% and the latest version of this license is in
-%%    http://www.latex-project.org/lppl.txt
+%%    https://www.latex-project.org/lppl.txt
 %% and version 1.3 or later is part of all distributions of
 %% LaTeX version 2005/12/01 or later.
 %% 
 %% This work has the LPPL maintenance status "maintained".
 %% 
-%% This Current Maintainer of this work is Heiko Oberdiek.
+%% The Current Maintainers of this work are
+%% Heiko Oberdiek and the Oberdiek Package Support Group
+%% https://github.com/ho-tex/pdftexcmds/issues
+%% 
 %% 
 %% The Base Interpreter refers to any `TeX-Format',
 %% because some files are installed in TDS:tex/generic//.
@@ -34,9 +38,7 @@
 %% This work consists of the main source file pdftexcmds.dtx
 %% and the derived files
 %%    pdftexcmds.sty, pdftexcmds.pdf, pdftexcmds.ins, pdftexcmds.drv,
-%%    pdftexcmds.bib, pdftexcmds-test1.tex, pdftexcmds-test2.tex,
-%%    pdftexcmds-test-shell.tex, pdftexcmds-test-escape.tex,
-%%    oberdiek.pdftexcmds.lua, pdftexcmds.lua.
+%%    pdftexcmds.lua.
 %% 
 \begingroup\catcode61\catcode48\catcode32=10\relax%
   \catcode13=5 % ^^M
@@ -104,7 +106,7 @@
   \fi
 \expandafter\x\csname ver@pdftexcmds.sty\endcsname
 \ProvidesPackage{pdftexcmds}%
-  [2011/11/29 v0.20 Utility functions of pdfTeX for LuaTeX (HO)]%
+  [2019/11/24 v0.31 Utility functions of pdfTeX for LuaTeX (HO)]%
 \begingroup\catcode61\catcode48\catcode32=10\relax%
   \catcode13=5 % ^^M
   \endlinechar=13 %
@@ -177,30 +179,27 @@
     \fi
   }%
   \TMP@RequirePackage{infwarerr}[2007/09/09]%
-  \TMP@RequirePackage{ifluatex}[2010/03/01]%
+  \TMP@RequirePackage{iftex}[2019/11/07]%%
   \TMP@RequirePackage{ltxcmds}[2010/12/02]%
-  \TMP@RequirePackage{ifpdf}[2010/09/13]%
 \else
   \RequirePackage{infwarerr}[2007/09/09]%
-  \RequirePackage{ifluatex}[2010/03/01]%
+  \RequirePackage{iftex}[2019/11/07]%
   \RequirePackage{ltxcmds}[2010/12/02]%
-  \RequirePackage{ifpdf}[2010/09/13]%
 \fi
 \ifluatex
 \else
-  \@PackageInfoNoLine{pdftexcmds}{LuaTeX not detected}%
   \def\pdftexcmds@nopdftex{%
-    \@PackageInfoNoLine{pdftexcmds}{pdfTeX >= 1.30 not detected}%
     \let\pdftexcmds@nopdftex\relax
   }%
   \def\pdftexcmds@temp#1{%
     \begingroup\expandafter\expandafter\expandafter\endgroup
-    \expandafter\ifx\csname pdf#1\endcsname\relax
+    \expandafter\ifx\csname
+         \expandafter\ifx\csname pdf#1\endcsname\relax\else pdf\fi#1\endcsname\relax
       \pdftexcmds@nopdftex
     \else
       \expandafter\def\csname pdf@#1\expandafter\endcsname
-      \expandafter##\expandafter{%
-        \csname pdf#1\endcsname
+        \expandafter{%
+        \csname\expandafter\ifx\csname pdf#1\endcsname\relax\else pdf\fi#1\endcsname
       }%
     \fi
   }%
@@ -241,7 +240,14 @@
   \fi
   \begingroup\expandafter\expandafter\expandafter\endgroup
   \expandafter\ifx\csname pdfmdfivesum\endcsname\relax
-    \pdftexcmds@nopdftex
+    \begingroup\expandafter\expandafter\expandafter\endgroup
+    \expandafter\ifx\csname mdfivesum\endcsname\relax
+      \pdftexcmds@nopdftex
+    \else
+      \def\pdf@mdfivesum#{\mdfivesum}%
+      \let\pdf@mdfivesumnative\pdf@mdfivesum
+      \def\pdf@filemdfivesum#{\mdfivesum file}%
+    \fi
   \else
     \def\pdf@mdfivesum#{\pdfmdfivesum}%
     \let\pdf@mdfivesumnative\pdf@mdfivesum
@@ -252,11 +258,12 @@
   }%
   \def\pdftexcmds@temp#1{%
     \begingroup\expandafter\expandafter\expandafter\endgroup
-    \expandafter\ifx\csname pdf#1\endcsname\relax
+    \expandafter\ifx\csname
+         \expandafter\ifx\csname pdf#1\endcsname\relax\else pdf\fi#1\endcsname\relax
       \pdftexcmds@nopdftex
     \else
       \expandafter\let\csname pdf@#1\expandafter\endcsname
-      \csname pdf#1\endcsname
+      \csname\expandafter\ifx\csname pdf#1\endcsname\relax\else pdf\fi#1\endcsname
     \fi
   }%
   \pdftexcmds@temp{resettimer}%
@@ -275,7 +282,7 @@
       if tex.enableprimitives then
         tex.enableprimitives(
           'pdf@',
-          {'primitive', 'ifprimitive', 'pdfdraftmode'}
+          {'primitive', 'ifprimitive', 'pdfdraftmode','draftmode'}
         )
         tex.enableprimitives('', {'luaescapestring'})
       end
@@ -298,14 +305,15 @@
     \fi
   \fi
 }
-\pdftexcmds@temp{primitive}{pdfprimitive}{pdfprimitive}% pdfTeX, LuaTeX
-\pdftexcmds@temp{primitive}{primitive}{primitive}% XeTeX
-\pdftexcmds@temp{primitive}{luatexprimitive}{pdfprimitive}% LuaTeX
-\pdftexcmds@temp{primitive}{luatexpdfprimitive}{pdfprimitive}% LuaTeX
-\pdftexcmds@temp{ifprimitive}{ifpdfprimitive}{ifpdfprimitive}% pdfTeX, LuaTeX
-\pdftexcmds@temp{ifprimitive}{ifprimitive}{ifprimitive}% XeTeX
-\pdftexcmds@temp{ifprimitive}{luatexifprimitive}{ifpdfprimitive}% LuaTeX
-\pdftexcmds@temp{ifprimitive}{luatexifpdfprimitive}{ifpdfprimitive}% LuaTeX
+\pdftexcmds@temp{primitive}{pdfprimitive}{pdfprimitive}% pdfTeX, oldLuaTeX
+\pdftexcmds@temp{primitive}{primitive}{primitive}% XeTeX, luatex
+\pdftexcmds@temp{primitive}{luatexprimitive}{pdfprimitive}% oldLuaTeX
+\pdftexcmds@temp{primitive}{luatexpdfprimitive}{pdfprimitive}% oldLuaTeX
+\pdftexcmds@temp{ifprimitive}{ifpdfprimitive}{ifpdfprimitive}% pdfTeX, oldLuaTeX
+\pdftexcmds@temp{ifprimitive}{ifprimitive}{ifprimitive}% XeTeX, luatex
+\pdftexcmds@temp{ifprimitive}{luatexifprimitive}{ifpdfprimitive}% oldLuaTeX
+\pdftexcmds@temp{ifprimitive}{luatexifpdfprimitive}{ifpdfprimitive}% oldLuaTeX
+\ifluatex\else
 \begingroup
   \expandafter\ifx\csname pdf@primitive\endcsname\relax
   \else
@@ -329,6 +337,7 @@
     \fi
   \fi
 \endgroup
+\fi
 \begingroup
   \@PackageInfoNoLine{pdftexcmds}{%
     \string\pdf@primitive\space is %
@@ -410,6 +419,9 @@
   \fi
 }
 \ifluatex
+\ifx\pdfdraftmode\@undefined
+  \let\pdfdraftmode\draftmode
+\fi
 \else
   \pdf@isprimitive
 \fi
@@ -474,20 +486,8 @@
 \else
   \expandafter\pdftexcmds@AtEnd
 \fi%
-\begingroup\expandafter\expandafter\expandafter\endgroup
-\expandafter\ifx\csname RequirePackage\endcsname\relax
-  \def\TMP@RequirePackage#1[#2]{%
-    \begingroup\expandafter\expandafter\expandafter\endgroup
-    \expandafter\ifx\csname ver@#1.sty\endcsname\relax
-      \input #1.sty\relax
-    \fi
-  }%
-  \TMP@RequirePackage{luatex-loader}[2009/04/10]%
-\else
-  \RequirePackage{luatex-loader}[2009/04/10]%
-\fi
 \pdftexcmds@directlua{%
-  require("oberdiek.pdftexcmds")%
+  require("pdftexcmds")%
 }
 \ifnum\luatexversion>37 %
   \ifnum0%
@@ -499,13 +499,13 @@
     \everyjob\expandafter{%
       \the\everyjob
       \pdftexcmds@directlua{%
-        require("oberdiek.pdftexcmds")%
+        require("pdftexcmds")%
       }%
     }%
   \fi
 \fi
 \begingroup
-  \def\x{2011/11/29 v0.20}%
+  \def\x{2019/11/24 v0.31}%
   \ltx@onelevel@sanitize\x
   \edef\y{%
     \pdftexcmds@directlua{%
@@ -607,7 +607,7 @@
 }%
 \long\def\pdf@escapestring#1{%
   \directlua0{%
-    oberdiek.pdftexcmds.escapestring("\luaescapestring{#1}", "byte")%
+    oberdiek.pdftexcmds.escapestring("\luaescapestring{#1}")%
   }%
 }
 \long\def\pdf@escapename#1{%
@@ -702,11 +702,9 @@
 \fi
 \ifnum\luatexversion<68 %
 \else
-  \def\pdf@shellescape{%
-    \directlua0{%
-      oberdiek.pdftexcmds.shellescape()%
-    }%
-  }%
+  \protected\edef\pdf@shellescape{%
+   \numexpr\directlua{tex.sprint(%
+         \number\catcodetable@string,status.shell_escape)}\relax}
 \fi
 \def\pdf@system#1{%
   \directlua0{%

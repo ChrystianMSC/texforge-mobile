@@ -6,9 +6,13 @@
 %%
 %% hyperref.dtx  (with options: `package')
 %% 
-%% File: hyperref.dtx Copyright 1995-2001 Sebastian Rahtz,
-%% with portions written by David Carlisle and Heiko Oberdiek,
-%% 2001-2012 Heiko Oberdiek.
+%% File: hyperref.dtx
+%% Copyright
+%% 1995-2001 Sebastian Rahtz, with portions written by David Carlisle and Heiko Oberdiek,
+%% 2001-2015 Heiko Oberdiek.
+%% 2016-2019 Oberdiek Package Support Group
+%% 2019-2020 LaTeX3 Project
+%%      https://github.com/latex3/hyperref/issues
 %%
 %% This file is part of the `Hyperref Bundle'.
 %% -------------------------------------------
@@ -23,14 +27,14 @@
 %%
 %% This work has the LPPL maintenance status `maintained'.
 %%
-%% The Current Maintainer of this work is Heiko Oberdiek.
+%% The Current Maintainer of this work is the LaTeX3 Project.
 %%
 %% The list of all files belonging to the `Hyperref Bundle' is
 %% given in the file `manifest.txt'.
 %%
 \NeedsTeXFormat{LaTeX2e}[1995/12/01]
 \ProvidesPackage{hyperref}
-  [2012/11/06 v6.83m %
+  [2020/01/14 v7.00d %
   Hypertext links for LaTeX]
 \begingroup
   \@makeother\`%
@@ -99,11 +103,8 @@
   }%
 \endgroup
 \Hy@SetCatcodes
-\IfFileExists{hobsub-hyperref.sty}{%
-  \RequirePackage{hobsub-hyperref}[2011/01/30]%
-}{}
 \RequirePackage{ltxcmds}[2010/11/12]
-\RequirePackage{ifpdf}[2006/02/20]
+\RequirePackage{iftex}[2019/10/24]
 \RequirePackage{pdftexcmds}[2009/04/10]
 \@ifpackagelater{pdftexcmds}{2010/11/04}{}{%
   \ltx@IfUndefined{pdfdraftmode}{%
@@ -127,8 +128,6 @@
 \RequirePackage{kvsetkeys}[2007/09/29]
 \RequirePackage{kvdefinekeys}[2011/04/07]
 \RequirePackage{pdfescape}[2007/11/11]
-\RequirePackage{ifvtex}
-\RequirePackage{ifxetex}[2006/08/21]
 \RequirePackage{hycolor}
 \RequirePackage{letltxmacro}[2008/06/13]
 \RequirePackage{auxhook}[2009/12/14]
@@ -438,6 +437,8 @@
     \let\P\textparagraph
     \let\ldots\textellipsis
     \let\dots\textellipsis
+    \ltx@IfUndefined{textEncodingNoboundary}%
+      {}{\let\noboundary\textEncodingNoboundary}%
     \def\\{\pdfstringdefWarn\\}%
     \def\newline{\pdfstringdefWarn\newline}%
     \def\TeX{TeX}%
@@ -513,6 +514,7 @@
     \let\foreignlanguage\@secondoftwo
     \let\textlatin\@firstofone
     \ltx@IfUndefined{language@group}{}{%
+      \let\bbl@info\@gobble
       \csname HyPsd@babel@\language@group\endcsname
     }%
     \HyPsd@GreekPatch
@@ -678,6 +680,7 @@
               \Hy@unicodefalse
             }{%
               \HyPsd@ToBigChars#1%
+              \HyPsd@EscapeTeX#1%
             }%
           \else
             \StringEncodingConvertTest\HyPsd@temp\HyPsd@temp
@@ -2634,6 +2637,7 @@
   }%
   {\Hy@WarnOptionDisabled{#1}}%
 }
+
 \def\Hy@WarnOptionDisabled#1{%
   \Hy@Warning{%
     Option `#1' has already been used,\MessageBreak
@@ -2891,22 +2895,33 @@
   \@ifundefined{Hy@pdfversion@#1}{%
     \PackageWarning{hyperref}{%
       Unsupported PDF version `#1'.\MessageBreak
-      Valid values: 1.2 until 1.9%
+      Valid values: 1.2-1.7, 2.0%
     }%
   }{%
     \Hy@setpdfversiontrue
-    \edef\Hy@pdfversion{\@nameuse{Hy@pdfversion@#1}}%
+    \@nameuse{Hy@pdfversion@#1}%
   }%
 }
-\@namedef{Hy@pdfversion@1.2}{2}%
-\@namedef{Hy@pdfversion@1.3}{3}%
-\@namedef{Hy@pdfversion@1.4}{4}%
-\@namedef{Hy@pdfversion@1.5}{5}%
-\@namedef{Hy@pdfversion@1.6}{6}%
-\@namedef{Hy@pdfversion@1.7}{7}%
-\@namedef{Hy@pdfversion@1.8}{8}%
-\@namedef{Hy@pdfversion@1.9}{9}%
-\def\Hy@pdfversion{2}
+\@namedef{Hy@pdfversion@1.2}{\def\Hy@pdf@majorversion{1}\def\Hy@pdf@minorversion{2}}%
+\@namedef{Hy@pdfversion@1.3}{\def\Hy@pdf@majorversion{1}\def\Hy@pdf@minorversion{3}}%
+\@namedef{Hy@pdfversion@1.4}{\def\Hy@pdf@majorversion{1}\def\Hy@pdf@minorversion{4}}%
+\@namedef{Hy@pdfversion@1.5}{\def\Hy@pdf@majorversion{1}\def\Hy@pdf@minorversion{5}}%
+\@namedef{Hy@pdfversion@1.6}{\def\Hy@pdf@majorversion{1}\def\Hy@pdf@minorversion{6}}%
+\@namedef{Hy@pdfversion@1.7}{\def\Hy@pdf@majorversion{1}\def\Hy@pdf@minorversion{7}}%
+\@namedef{Hy@pdfversion@2.0}{\def\Hy@pdf@majorversion{2}\def\Hy@pdf@minorversion{0}}%
+\def\Hy@pdf@majorversion{1}\def\Hy@pdf@minorversion{5}
+\let\Hy@pdfversion\Hy@pdf@minorversion
+\def\Hy@pdf@majorminor@version{\numexpr100*\Hy@pdf@majorversion+\Hy@pdf@minorversion\relax}
+\def\Hy@pdfmajorminor@version{\numexpr100*\Hy@pdfmajorversion+\Hy@pdfminorversion\relax}
+\@ifundefined{pdfminorversion}{}{%
+\@ifundefined{pdfmajorversion}{%
+\newcount\pdfmajorversion
+\pdfmajorversion=1
+}{}%
+}
+\ifx\pdfmajorversion\@undefined\else
+\def\Hy@pdfmajorversion{\pdfmajorversion}
+\fi
 \newif\ifHy@DviMode
 \let\Hy@DviErrMsg\ltx@empty
 \ifpdf
@@ -2916,7 +2931,7 @@
     \def\Hy@DviErrMsg{XeTeX is running}%
   \else
     \ifvtex
-      \ifvtexdvi
+      \ifnum\OpMode=\z@
         \Hy@DviModetrue
       \else
         \def\Hy@DviErrMsg{VTeX is running, but not in DVI mode}%
@@ -2954,6 +2969,7 @@
 \DeclareVoidOption{pdftex}{%
   \ifpdf
     \def\Hy@driver{hpdftex}%
+    \PassOptionsToPackage{pdftex}{color}%
   \else
     \Hy@Error{%
       Wrong driver option `pdftex',\MessageBreak
@@ -2961,9 +2977,26 @@
     }\@ehc
   \fi
 }
+\DeclareVoidOption{luatex}{%
+  \ifpdf
+    \ifx\pdfextension\@undefined
+      \def\Hy@driver{hpdftex}%
+      \PassOptionsToPackage{pdftex}{color}%
+    \else
+      \def\Hy@driver{hluatex}%
+      \PassOptionsToPackage{luatex}{color}%
+    \fi
+  \else
+    \Hy@Error{%
+      Wrong driver option `luatex',\MessageBreak
+      because luaTeX in PDF mode is not detected%
+    }\@ehc
+  \fi
+}
 \DeclareVoidOption{nativepdf}{%
   \HyOpt@CheckDvi{nativepdf}{%
     \def\Hy@driver{hdvips}%
+    \PassOptionsToPackage{dvips}{color}%
   }%
 }
 \DeclareVoidOption{dvipdfm}{%
@@ -2974,6 +3007,7 @@
 \DeclareVoidOption{dvipdfmx}{%
   \HyOpt@CheckDvi{dvipdfmx}{%
     \def\Hy@driver{hdvipdfm}%
+    \PassOptionsToPackage{dvipdfmx}{color}%
   }%
 }
 \define@key{Hyp}{dvipdfmx-outline-open}[true]{%
@@ -3002,6 +3036,7 @@
 \DeclareVoidOption{dvips}{%
   \HyOpt@CheckDvi{dvips}{%
     \def\Hy@driver{hdvips}%
+    \PassOptionsToPackage{dvips}{color}%
   }%
 }
 \DeclareVoidOption{hypertex}{%
@@ -3066,6 +3101,7 @@
 \DeclareVoidOption{dvipsone}{%
   \HyOpt@CheckDvi{dvipsone}{%
     \def\Hy@driver{hdvipson}%
+    \PassOptionsToPackage{dvipsone}{color}%
   }%
 }
 \DeclareVoidOption{textures}{%
@@ -3081,6 +3117,7 @@
 \DeclareVoidOption{ps2pdf}{%
   \HyOpt@CheckDvi{ps2pdf}{%
     \def\Hy@driver{hdvips}%
+    \PassOptionsToPackage{dvips}{color}%
   }%
 }
 \let\HyOpt@DriverFallback\ltx@empty
@@ -3338,6 +3375,24 @@
   \def\theoremautorefname{Teorema}%
   \def\pageautorefname{P\'agina}%
 }
+\def\HyLang@catalan{%
+\def\equationautorefname{Equaci\'o}%
+\def\footnoteautorefname{Nota al peu de p\`agina}%
+\def\itemautorefname{Element}%
+\def\figureautorefname{Figura}%
+\def\tableautorefname{Taula}%
+\def\partautorefname{Part}%
+\def\appendixautorefname{Ap\`endix}%
+\def\chapterautorefname{Cap\'itol}%
+\def\sectionautorefname{Secci\'o}%
+\def\subsectionautorefname{Subsecci\'o}%
+\def\subsubsectionautorefname{Subsubsecci\'o}%
+\def\paragraphautorefname{Par\`agraf}%
+\def\subparagraphautorefname{Subpar\`agraf}%
+\def\FancyVerbLineautorefname{L\'inia}%
+\def\theoremautorefname{Teorema}%
+\def\pageautorefname{P\`agina}%
+}
 \def\HyLang@vietnamese{%
   \def\equationautorefname{Ph\uhorn{}\ohorn{}ng tr\`inh}%
   \def\footnoteautorefname{Ch\'u th\'ich}%
@@ -3355,6 +3410,42 @@
   \def\FancyVerbLineautorefname{d\`ong}%
   \def\theoremautorefname{\DJ{}\d{i}nh l\'y}%
   \def\pageautorefname{Trang}%
+}
+\def\HyLang@greek{%
+    \def\equationautorefname{\textEpsilon\textxi\acctonos\textiota\textsigma\textomega\textsigma\texteta}%
+    \def\footnoteautorefname{\textupsilon\textpi\textomicron\textsigma\texteta\textmu\textepsilon\acctonos\textiota\textomega\textsigma\texteta}%
+    \def\itemautorefname{\textalpha\textnu\texttau\textiota\textkappa\textepsilon\acctonos\textiota\textmu\textepsilon\textnu\textomicron}%
+    \def\figureautorefname{\textSigma\textchi\acctonos\texteta\textmu\textalpha}%
+    \def\tableautorefname{\textPi\acctonos\textiota\textnu\textalpha\textkappa\textalpha}%
+    \def\partautorefname{\textMu\acctonos\textepsilon\textrho\textomicron\textvarsigma}%
+    \def\appendixautorefname{\textPi\textalpha\textrho\acctonos\textalpha\textrho\texttau\texteta\textmu\textalpha}%
+    \def\chapterautorefname{\textkappa\textepsilon\textphi\acctonos\textalpha\textlambda\textalpha\textiota\textomicron}%
+    \def\sectionautorefname{\textepsilon\textnu\acctonos\textomicron\texttau\texteta\texttau\textalpha}%
+    \def\subsectionautorefname{\textupsilon\textpi\textomicron\textepsilon\textnu\acctonos\textomicron\texttau\texteta\texttau\textalpha}%
+    \def\subsubsectionautorefname{\textupsilon\textpi\textomicron-\textupsilon\textpi\textomicron\textepsilon\textnu\acctonos\textomicron\texttau\texteta\texttau\textalpha}%
+    \def\paragraphautorefname{\textpi\textalpha\textrho\acctonos\textalpha\textgamma\textrho\textalpha\textphi\textomicron\textvarsigma}%
+    \def\subparagraphautorefname{\textupsilon\textpi\textomicron\textpi\textalpha\textrho\acctonos\textalpha\textgamma\textrho\textalpha\textphi\textomicron\textvarsigma}%
+    \def\FancyVerbLineautorefname{\textgamma\textrho\textalpha\textmu\textmu\acctonos\texteta}%
+    \def\theoremautorefname{\textTheta\textepsilon\acctonos\textomega\textrho\texteta\textmu\textalpha}%
+    \def\pageautorefname{\textsigma\textepsilon\textlambda\acctonos\textiota\textdelta\textalpha}%
+}
+\def\HyLang@dutch{%
+    \def\equationautorefname{Vergelijking}%
+    \def\footnoteautorefname{voetnoot}%
+    \def\itemautorefname{punt}%
+    \def\figureautorefname{Figuur}%
+    \def\tableautorefname{Tabel}%
+    \def\partautorefname{Deel}%
+    \def\appendixautorefname{Bijlage}%
+    \def\chapterautorefname{hoofdstuk}%
+    \def\sectionautorefname{paragraaf}%
+    \def\subsectionautorefname{deelparagraaf}%
+    \def\subsubsectionautorefname{deel-deelparagraaf}%
+    \def\paragraphautorefname{alinea}%
+    \def\subparagraphautorefname{deelalinea}%
+    \def\FancyVerbLineautorefname{regel}%
+    \def\theoremautorefname{Stelling}%
+    \def\pageautorefname{pagina}%
 }
 \def\HyLang@addto#1#2{%
   #2%
@@ -3413,6 +3504,7 @@
 \HyLang@DeclareLang{brazilian}{portuges}{}
 \HyLang@DeclareLang{portuguese}{portuges}{}
 \HyLang@DeclareLang{spanish}{spanish}{}
+\HyLang@DeclareLang{catalan}{catalan}{}
 \HyLang@DeclareLang{afrikaans}{afrikaans}{}
 \HyLang@DeclareLang{french}{french}{}
 \HyLang@DeclareLang{frenchb}{french}{}
@@ -3422,6 +3514,8 @@
 \HyLang@DeclareLang{italian}{italian}{}
 \HyLang@DeclareLang{magyar}{magyar}{}
 \HyLang@DeclareLang{hungarian}{magyar}{}
+\HyLang@DeclareLang{greek}{greek}{}
+\HyLang@DeclareLang{dutch}{dutch}{}
 \DeclareVoidOption{vietnamese}{%
   \HyLang@addto\extrasvietnamese\HyLang@vietnamese
   \Hy@AtEndOfPackage{%
@@ -3648,6 +3742,12 @@
   \do{/O}{Outline}%
   \do{/P}{Push}%
 }
+\def\Hy@setpdfhighlight{%
+  \ifx\@pdfhighlight\@empty
+  \else
+    /H\@pdfhighlight
+  \fi
+}
 \define@key{Hyp}{pdfborder}{%
   \let\Hy@temp\@pdfborder
   \def\@pdfborder{#1}%
@@ -3811,28 +3911,18 @@
   \HyPsd@XeTeXBigCharstrue
   \HyPsd@PrerenderUnicode{#1}%
   \pdfstringdef\@pdfproducer{#1}%
-  \ifxetex
-    \Hy@Warning{%
-      pdfproducer: %
-      xdvipdfmx will use its own setting\MessageBreak
-      instead of the value given%
-    }%
-  \else
-    \def\Hy@temp{hdvipdfm}%
-    \ifx\Hy@driver\Hy@temp
-      \Hy@Warning{%
-        pdfproducer: %
-        dvipdfm(x) will use its own setting\MessageBreak
-        instead of the value given%
-      }%
-    \fi
-  \fi
 }
 \define@key{Hyp}{pdfcreator}{%
   \HyXeTeX@CheckUnicode
   \HyPsd@XeTeXBigCharstrue
   \HyPsd@PrerenderUnicode{#1}%
   \pdfstringdef\@pdfcreator{#1}%
+}
+\define@key{Hyp}{addtopdfcreator}{%
+ \HyXeTeX@CheckUnicode
+ \HyPsd@XeTeXBigCharstrue
+ \HyPsd@PrerenderUnicode{#1}%
+ \pdfstringdef\@pdfcreator{\@pdfcreator, #1}%
 }
 \define@key{Hyp}{pdfcreationdate}{%
   \begingroup
@@ -4035,14 +4125,26 @@
     \hypercalcbpdef\@pdfremotestartview{#1}%
     \edef\@pdfremotestartview{\@pdfremotestartview}%
     \Hy@Match\@pdfremotestartview{}{%
-      ^(XYZ -?(null|\HyPat@NonNegativeReal/) %
-            -?(null|\HyPat@NonNegativeReal/) %
-            (null|\HyPat@NonNegativeReal/)|%
-        Fit(|B|%
-         (H|V|BH|BV) (null|\HyPat@NonNegativeReal/)|%
-         R \HyPat@NonNegativeReal/ \HyPat@NonNegativeReal/ %
-           \HyPat@NonNegativeReal/ \HyPat@NonNegativeReal/%
-      ))$%
+      ^(XYZ(%
+            ()| %
+            (null|-?\HyPat@NonNegativeReal/) %
+            (null|-?\HyPat@NonNegativeReal/) %
+            (null|\HyPat@NonNegativeReal/)%
+          )|% end of "XYZ"
+        Fit(%
+            ()|%
+            B|%
+            (H|V|BH|BV)(%
+                ()| %
+                (null|\HyPat@NonNegativeReal/)%
+              )|%
+            R %
+                \HyPat@NonNegativeReal/ %
+                \HyPat@NonNegativeReal/ %
+                \HyPat@NonNegativeReal/ %
+                \HyPat@NonNegativeReal/%
+          )% end of "Fit"
+      )$%
     }{}{%
       \Hy@Warning{%
          Invalid value `\@pdfremotestartview'\MessageBreak
@@ -4233,7 +4335,7 @@
 \let\@pdftitle\ltx@empty
 \let\@pdfauthor\ltx@empty
 \let\@pdfproducer\relax
-\def\@pdfcreator{LaTeX with hyperref package}
+\def\@pdfcreator{LaTeX with hyperref}
 \let\@pdfcreationdate\ltx@empty
 \let\@pdfmoddate\ltx@empty
 \let\@pdfsubject\ltx@empty
@@ -4362,7 +4464,9 @@
 }
 \Hy@DisableOption{pdfa}
 \ifHy@pdfa
+  \ifnum \Hy@pdf@majorminor@version< 104
   \kvsetkeys{Hyp}{pdfversion=1.4}%
+  \fi
   \Hy@DisableOption{pdfversion}%
   \def\Hy@Acrobatmenu#1#2{%
     \leavevmode
@@ -4502,7 +4606,11 @@
   }{}%
   \ifx\Hy@driver\@empty
   \else
-    \def\Hy@temp{hpdftex}%
+     \ifx\pdfextension\@undefined
+       \def\Hy@temp{hpdftex}%
+     \else
+       \def\Hy@temp{hluatex}%
+     \fi
     \ifpdf
       \ifx\Hy@driver\Hy@temp
       \else
@@ -4545,7 +4653,7 @@
   \ifx\Hy@driver\@empty
   \else
     \def\Hy@temp{hvtexhtm}%
-    \ifvtexhtml
+    \ifnum\ifvtex\OpMode\else\m@ne\fi=10 %
       \ifx\Hy@driver\Hy@temp
       \else
         \Hy@WarningNoLine{%
@@ -4570,14 +4678,18 @@
   \ifx\HyOpt@CustomDriver\ltx@empty
     \ifx\Hy@driver\@empty
       \def\HyOpt@DriverType{ (autodetected)}%
-      \providecommand*{\Hy@defaultdriver}{hypertex}%
+      \providecommand*{\Hy@defaultdriver}{hdvips}%
       \ifpdf
-        \def\Hy@driver{hpdftex}%
+        \ifx\pdfextension\@undefined
+          \def\Hy@driver{hpdftex}%
+        \else
+          \def\Hy@driver{hluatex}%
+        \fi
       \else
         \ifxetex
           \def\Hy@driver{hxetex}%
         \else
-          \ifvtexhtml
+          \ifnum\ifvtex\OpMode\else\m@ne\fi=10 %
             \def\Hy@driver{hvtexhtm}%
             \def\MaybeStopEarly{%
               \Hy@Message{Stopped early}%
@@ -4588,10 +4700,10 @@
               \endinput
             }%
           \else
-            \ifvtexpdf
+            \ifnum\ifvtex\OpMode\else\m@ne\fi=\@ne
               \def\Hy@driver{hvtex}%
             \else
-              \ifvtexps
+              \ifnum\ifvtex\OpMode\else\m@ne\fi=\tw@
                 \def\Hy@driver{hvtex}%
               \else
                 \ifx\HyOpt@DriverFallback\ltx@empty
@@ -4628,7 +4740,7 @@
     \def\HyOpt@DriverType{ (custom)}%
     \let\Hy@driver\HyOpt@CustomDriver
   \fi
-  \Hy@Message{Driver\HyOpt@DriverType: \Hy@driver}%
+  \Hy@InfoNoLine{Driver\HyOpt@DriverType: \Hy@driver}%
   \chardef\Hy@VersionChecked=0 %
   \input{\Hy@driver.def}%
   \ifcase\Hy@VersionChecked
@@ -4772,7 +4884,7 @@
     \Hy@Info{Link coloring ON}%
   \else
     \ifHy@frenchlinks
-      \def\Hy@colorlink#1{\begingroup\fontshape{sc}\selectfont}%
+      \def\Hy@colorlink#1{\begingroup\fontshape{\scdefault}\selectfont}%
       \def\Hy@endcolorlink{\endgroup}%
       \Hy@Info{French linking ON}%
     \else
@@ -4818,6 +4930,12 @@
     \DeclareRobustCommand*{\nameref}{%
       \@ifstar\@namerefstar\T@nameref
     }%
+ \ifHy@implicit
+ \else
+   \let \@pagerefstar\T@pageref
+   \let \@refstar\T@ref
+   \let \@namerefstar\T@nameref
+ \fi
 }
 \Hy@AtBeginDocument{%
   \ifHy@texht
@@ -5082,6 +5200,7 @@
     \expandafter\hyper@@anchor\expandafter{\Hy@AnchorName}{\relax}#3%
   \fi
 }
+\let\hyperrefundefinedlink\@firstofone
 \def\label@hyperref[#1]{%
   \expandafter\label@@hyperref\csname r@#1\endcsname{#1}%
 }%
@@ -5092,7 +5211,7 @@
       Hyper reference `#2' on page \thepage \space undefined%
     }%
     \begingroup
-      #3%
+      \hyperrefundefinedlink{#3}%
     \endgroup
   \else
     \hyper@@link{\expandafter\@fifthoffive#1}%
@@ -5765,7 +5884,7 @@
     \kv@parse{#1}{%
       \Hy@pdfstringdef\kv@key\kv@key
       \ifx\kv@value\relax
-        \ifnum\Hy@pdfversion<3 % implementation note 122, PDF spec 1.7
+        \ifnum\Hy@pdf@majorminor@version<103 % implementation note 122, PDF spec 1.7
           \xdef\Fld@choices{\Fld@choices[(\kv@key)(\kv@key)]}%
         \else
           \xdef\Fld@choices{\Fld@choices(\kv@key)}%
@@ -5976,6 +6095,7 @@
   \else
     \def\@currValue{#2}%
   \fi
+  \expandafter\Hy@pdfstringdef\expandafter\@currValue\expandafter{\@currValue}%
 }
 \define@key{Field}{loc}{%
   \def\Fld@loc{#1}%
@@ -6085,13 +6205,13 @@
   \def\Fld@bordersep{#1}%
 }
 \define@key{Field}{default}{%
-  \def\Fld@default{#1}%
+  \Hy@pdfstringdef\Fld@default{#1}%
 }
 \define@key{Field}{align}{%
   \def\Fld@align{#1}%
 }
 \define@key{Field}{value}{%
-  \def\Fld@value{#1}%
+  \Hy@pdfstringdef\Fld@value{#1}%
 }
 \define@key{Field}{checkboxsymbol}{%
   \Fld@DingDef\Fld@cbsymbol{#1}%
@@ -6240,13 +6360,28 @@
   \@ifnextchar[{\@Reset}{\@Reset[]}%
 }
 \def\LayoutTextField#1#2{% label, field
-  #1 #2%
+  \def\Hy@temp{#1}%
+  \ifx\Hy@temp\@empty
+    #2%
+  \else
+    #1 #2%
+  \fi
 }
 \def\LayoutChoiceField#1#2{% label, field
-  #1 #2%
+  \def\Hy@temp{#1}%
+  \ifx\Hy@temp\@empty
+    #2%
+  \else
+    #1 #2%
+  \fi
 }
 \def\LayoutCheckField#1#2{% label, field
-  #1 #2%
+  \def\Hy@temp{#1}%
+  \ifx\Hy@temp\@empty
+    #2%
+  \else
+    #1 #2%
+  \fi
 }
 \def\LayoutPushButtonField#1{% button
   #1%
@@ -6273,12 +6408,12 @@
 \def\DefaultWidthofSubmit{2cm}
 \def\DefaultHeightofReset{14pt}
 \def\DefaultWidthofReset{2cm}
-\def\DefaultHeightofCheckBox{\baselineskip}
-\def\DefaultWidthofCheckBox{\baselineskip}
-\def\DefaultHeightofChoiceMenu{\baselineskip}
-\def\DefaultWidthofChoiceMenu{\baselineskip}
-\def\DefaultHeightofText{\baselineskip}
-\def\DefaultHeightofTextMultiline{4\baselineskip}
+\def\DefaultHeightofCheckBox{\normalbaselineskip}
+\def\DefaultWidthofCheckBox{\normalbaselineskip}
+\def\DefaultHeightofChoiceMenu{\normalbaselineskip}
+\def\DefaultWidthofChoiceMenu{\normalbaselineskip}
+\def\DefaultHeightofText{\normalbaselineskip}
+\def\DefaultHeightofTextMultiline{4\normalbaselineskip}
 \def\DefaultWidthofText{3cm}
 \def\DefaultOptionsofSubmit{print,name=Submit,noexport}
 \def\DefaultOptionsofReset{print,name=Reset,noexport}
@@ -6501,6 +6636,8 @@
       \pdfstringdefDisableCommands{%
         \expandafter\let\expandafter\\\csname Hy@newline@#1\endcsname
         \let\newline\\%
+        \def\and{; }%
+        \let\thanks\@gobble%
       }%
       \expandafter\ifx\csname @pdf#1\endcsname\@empty
         \expandafter\pdfstringdef\csname @pdf#1\endcsname{%
@@ -7074,6 +7211,7 @@
 \@ifpackageloaded{titletoc}{%
   \def\ttl@gobblecontents#1#2#3#4{\ignorespaces}%
 }{}
+\AtBeginDocument{%
 \def\Hy@varioref@undefined{{??}{??}{}{}{}}
 \@ifpackageloaded{varioref}{%
   \def\vref@pagenum#1#2{%
@@ -7089,7 +7227,6 @@
     \csname p@#1\expandafter\endcsname\csname the#1\endcsname
   }%
 }
-\AtBeginDocument{%
   \ifx\refstepcounter\Hy@varioref@refstepcounter
     \let\H@refstepcounter\refstepcounter
     \let\refstepcounter\Hy@saved@refstepcounter
@@ -7256,6 +7393,11 @@
     \ignorespaces
   }%
 \fi
+\Hy@AtBeginDocument{%
+\@ifpackageloaded{cleveref}{%
+\let\Hy@savedthm\@thm
+\def\@thm{\ifhmode\unskip\fi\Hy@savedthm}%
+}{%
 \@ifpackageloaded{amsthm}{%
   \def\Hy@temp#1#2#3{%
     \ifhmode\unskip\unskip\par\fi
@@ -7376,7 +7518,13 @@
       \clubpenalty\@clubpenalty \everypar{}%
     \fi
   }%
-}{}
+}%
+{%
+\let\Hy@savedthm\@thm
+\def\@thm{\ifhmode\unskip\fi\Hy@savedthm}%
+}%
+}%
+}
 \ifHy@hyperfootnotes
   \newcounter{Hfootnote}%
   \let\H@@footnotetext\@footnotetext
@@ -7410,13 +7558,13 @@
       {%
         \expandafter\hyper@@anchor\expandafter{%
           \Hy@footnote@currentHref
-         }{#1}%
+         }{\ignorespaces #1}%
       }{%
         \Hy@raisedlink{%
           \expandafter\hyper@@anchor\expandafter{%
             \Hy@footnote@currentHref
           }{\relax}%
-        }#1%
+        }\ignorespaces #1%
       }%
     }%
   }%
@@ -7430,7 +7578,7 @@
       {%
         \expandafter\hyper@@anchor\expandafter{%
           \Hy@footnote@currentHref
-        }{#1}%
+        }{\ignorespaces #1}%
       }{%
         \Hy@raisedlink{%
           \expandafter\hyper@@anchor\expandafter{%
@@ -7439,7 +7587,7 @@
         }%
         \let\@currentHref\Hy@footnote@currentHref
         \let\@currentlabelname\@empty
-        #1%
+        \ignorespaces #1%
       }%
     }%
   }%
@@ -8008,6 +8156,7 @@
 \g@addto@macro\Hy@EveryPageBoxHook{%
   \Hy@EveryPageAnchor
 }
+\providecommand\protected@file@percent{}
 \def\addcontentsline#1#2#3{% toc extension, type, tag
   \begingroup
     \let\label\@gobble
@@ -8054,7 +8203,7 @@
       \endgroup
     \fi
     \addtocontents{#1}{%
-      \protect\contentsline{#2}{#3}{\thepage}{\@currentHref}%
+      \protect\contentsline{#2}{#3}{\thepage}{\@currentHref}\protected@file@percent
     }%
   \endgroup
 }
@@ -8567,7 +8716,7 @@
       Reference `#3' on page \thepage \space undefined%
     }%
   \else
-    \expandafter\Hy@setref@link#1\@empty\@empty\@nil{#2}%
+    \expandafter\Hy@setref@link#1\@empty\@empty\@empty\@nil{#2}%
   \fi
 }
 \def\Hy@setref@link#1#2#3#4#5#6\@nil#7{%
@@ -8619,6 +8768,7 @@
 \def\@namerefstar#1{%
   \HyRef@StarSetRef{#1}\@thirdoffive
 }
+
 \Hy@AtBeginDocument{%
   \@ifpackageloaded{varioref}{%
     \def\@Refstar#1{%
@@ -8633,26 +8783,62 @@
     \def\HyRef@Ref#1{%
       \hyperref[{#1}]{\Ref*{#1}}%
     }%
-    \def\Vr@f#1{%
-      \leavevmode\unskip\vref@space
-      \hyperref[{#1}]{%
-        \Ref*{#1}%
-        \let\vref@space\nobreakspace
-        \@vpageref[\unskip]{#1}%
-      }%
-    }%
-    \def\vr@f#1{%
-      \leavevmode\unskip\vref@space
+  \ifdefined\vp@gerefstar
+   \renewcommand\Vref@star[2][]{%
+     \begingroup
+       \let\T@pageref\@pagerefstar
+       \Ref*{#2}
+       \vpageref[#1]{#2}%
+     \endgroup
+   }%
+   \renewcommand\Vr@f[2][]{%
+     \begingroup
+       \let\T@pageref\@pagerefstar
+       \hyperref[{#2}]{%
+         \Ref*{#2}
+         \vpageref[#1]{#2}%
+       }%
+     \endgroup
+   }%
+    \renewcommand\vr@f[2][]{%
       \begingroup
         \let\T@pageref\@pagerefstar
-        \hyperref[{#1}]{%
-          \ref*{#1}%
-          \vpageref[\unskip]{#1}%
+        \hyperref[{#2}]{%
+          \ref*{#2}
+          \vpageref[#1]{#2}%
         }%
-      \endgroup
+       \endgroup
     }%
+    \renewcommand\vref@star[2][]{%
+      \begingroup
+        \let\T@pageref\@pagerefstar
+        \ref*{#2}
+        \vpageref[#1]{#2}%
+       \endgroup
+    }%
+ \else
+   \def\Vr@f#1{%
+     \leavevmode\unskip\vref@space
+     \hyperref[{#1}]{%
+       \Ref*{#1}%
+       \let\vref@space\nobreakspace
+       \@vpageref[\unskip]{#1}%
+     }%
+   }%
+   \def\vr@f#1{%
+     \leavevmode\unskip\vref@space
+     \begingroup
+       \let\T@pageref\@pagerefstar
+       \hyperref[{#1}]{%
+         \ref*{#1}%
+         \vpageref[\unskip]{#1}%
+       }%
+     \endgroup
+   }%
+ \fi
   }{}%
 }
+
 \DeclareRobustCommand*{\autopageref}{%
   \@ifstar{%
     \HyRef@autopagerefname\pageref*%
