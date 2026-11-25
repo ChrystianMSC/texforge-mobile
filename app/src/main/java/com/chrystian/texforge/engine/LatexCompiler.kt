@@ -87,10 +87,17 @@ object LatexCompiler {
                 fileName != "compiler.html" && fileName != "PdfTeXEngine.js" &&
                 fileName != "swiftlatexpdftex.js" && fileName != "swiftlatexpdftex.wasm"
             ) {
-                try {
-                    val stream = appContext.assets.open("texlive/$fileName")
-                    return WebResourceResponse("application/octet-stream", null, 200, "OK", headersFor(fileName), stream)
-                } catch (_: Exception) {
+                val candidates = if (fileName.contains(".")) {
+                    listOf(fileName)
+                } else {
+                    listOf(fileName, "$fileName.tfm", "$fileName.tex", "$fileName.sty", "$fileName.cls", "$fileName.cfg", "$fileName.def", "$fileName.fd", "$fileName.ltx")
+                }
+                for (candidate in candidates) {
+                    try {
+                        val stream = appContext.assets.open("texlive/$candidate")
+                        return WebResourceResponse("application/octet-stream", null, 200, "OK", headersFor(candidate), stream)
+                    } catch (_: Exception) {
+                    }
                 }
             }
 
