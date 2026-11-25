@@ -67,7 +67,7 @@
 
   (async function initEngine() {
     try {
-      const hasValidFmt = window.TexBridge && window.TexBridge.hasValidFormat();
+      const hasValidFmt = window.TexBridge && window.TexBridge.hasValidFormat() === true;
       if (!hasValidFmt) {
         console.log("No valid v2 format cached. Generating native SwiftLaTeX format dump...");
         const fmtBuffer = await buildFormatInWorker();
