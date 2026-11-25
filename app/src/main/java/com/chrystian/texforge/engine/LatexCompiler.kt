@@ -34,13 +34,9 @@ object LatexCompiler {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var timeoutRunnable: Runnable? = null
 
-    private fun openFormatStream(context: Context): InputStream? {
-        try {
-            return context.assets.open("swiftlatex/swiftlatexpdftex.fmt")
-        } catch (_: Exception) {
-        }
+    private fun openFormatStream(): InputStream? {
         val fmt = cachedFormatFile
-        if (fmt != null && fmt.exists() && fmt.length() > 100_000L) {
+        if (fmt != null && fmt.exists() && fmt.length() > 500_000L) {
             return FileInputStream(fmt)
         }
         return null
@@ -51,7 +47,9 @@ object LatexCompiler {
         if (webView != null) return
         val appContext = context.applicationContext
         outputPdfFile = File(appContext.cacheDir, "output.pdf")
-        cachedFormatFile = File(appContext.filesDir, "swiftlatexpdftex.fmt")
+        // Delete any old broken v1 format file
+        File(appContext.filesDir, "swiftlatexpdftex.fmt").delete()
+        cachedFormatFile = File(appContext.filesDir, "swiftlatexpdftex_v2.fmt")
 
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(appContext))
@@ -71,7 +69,7 @@ object LatexCompiler {
             val fileName = request.url.lastPathSegment ?: ""
 
             if (fileName == "swiftlatexpdftex.fmt") {
-                val stream = openFormatStream(appContext)
+                val stream = openFormatStream()
                 if (stream != null) {
                     return WebResourceResponse("application/octet-stream", null, 200, "OK", headersFor(fileName), stream)
                 }
@@ -141,13 +139,8 @@ object LatexCompiler {
             addJavascriptInterface(object {
                 @JavascriptInterface
                 fun hasValidFormat(): Boolean {
-                    val s = openFormatStream(appContext)
-                    return if (s != null) {
-                        s.close()
-                        true
-                    } else {
-                        false
-                    }
+                    val fmt = cachedFormatFile
+                    return fmt != null && fmt.exists() && fmt.length() > 500_000L
                 }
 
                 @JavascriptInterface
@@ -159,7 +152,7 @@ object LatexCompiler {
                 fun saveGeneratedFormat(fmtBase64: String) {
                     try {
                         val bytes = Base64.decode(fmtBase64, Base64.DEFAULT)
-                        if (bytes.size > 100_000) {
+                        if (bytes.size > 500_000) {
                             cachedFormatFile?.writeBytes(bytes)
                         }
                     } catch (e: Exception) {

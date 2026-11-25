@@ -49,13 +49,15 @@
       w.onmessage = function(ev) {
         const data = ev.data || {};
         if (data.result === "ok" && !data.cmd) {
+          console.log("Worker initialized, running compileformat on latex.ltx...");
           w.postMessage({ cmd: "compileformat" });
         } else if (data.cmd === "compile") {
           w.terminate();
-          if (data.result === "ok" && data.pdf && data.pdf.byteLength > 100000) {
+          if (data.result === "ok" && data.pdf && data.pdf.byteLength > 500000) {
+            console.log("Format built successfully (" + data.pdf.byteLength + " bytes).");
             resolve(data.pdf);
           } else {
-            reject(data.log || "Format generation returned empty/invalid output");
+            reject(data.log || "Format generation failed (byteLength=" + (data.pdf ? data.pdf.byteLength : 0) + ")");
           }
         }
       };
@@ -67,12 +69,14 @@
     try {
       const hasValidFmt = window.TexBridge && window.TexBridge.hasValidFormat();
       if (!hasValidFmt) {
-        console.log("Building native SwiftLaTeX format dump...");
+        console.log("No valid v2 format cached. Generating native SwiftLaTeX format dump...");
         const fmtBuffer = await buildFormatInWorker();
         const fmtB64 = arrayBufferToBase64(fmtBuffer);
         if (window.TexBridge) {
           window.TexBridge.saveGeneratedFormat(fmtB64);
         }
+      } else {
+        console.log("Using cached native v2 format dump.");
       }
 
       engine = new PdfTeXEngine();
@@ -86,7 +90,7 @@
 
   window.compileLatex = async function(texBase64) {
     if (!engine || !isReady) {
-      reportError("WASM engine is not ready. Inspect the Log tab above for the format initialization error.");
+      reportError("WASM engine is not ready. Check Log tab for format initialization output.");
       return;
     }
     try {
