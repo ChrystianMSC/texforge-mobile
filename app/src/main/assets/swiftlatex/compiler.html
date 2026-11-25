@@ -35,7 +35,9 @@
     reportError("Promise Rejection: " + (event.reason && event.reason.stack ? event.reason.stack : event.reason));
   });
 </script>
+<script>var module = { exports: {} }; var exports = module.exports;</script>
 <script src="PdfTeXEngine.js"></script>
+<script>window.PdfTeXEngine = exports.PdfTeXEngine || module.exports.PdfTeXEngine || window.PdfTeXEngine;</script>
 <script>
   let engine = null;
   let isReady = false;
