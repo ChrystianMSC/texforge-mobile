@@ -34,7 +34,15 @@ object LatexCompiler {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var timeoutRunnable: Runnable? = null
 
-    private fun openFormatStream(): InputStream? {
+    private fun openFormatStream(context: Context): InputStream? {
+        try {
+            val assetStream = context.assets.open("swiftlatex/swiftlatexpdftex.fmt")
+            if (assetStream.available() > 500_000) {
+                return assetStream
+            }
+            assetStream.close()
+        } catch (_: Exception) {
+        }
         val fmt = cachedFormatFile
         if (fmt != null && fmt.exists() && fmt.length() > 500_000L) {
             return FileInputStream(fmt)
@@ -49,7 +57,7 @@ object LatexCompiler {
         outputPdfFile = File(appContext.cacheDir, "output.pdf")
         // Delete any old broken v1 format file
         File(appContext.filesDir, "swiftlatexpdftex.fmt").delete()
-        cachedFormatFile = File(appContext.filesDir, "swiftlatexpdftex_v2.fmt")
+        cachedFormatFile = File(appContext.filesDir, "swiftlatexpdftex_v3.fmt")
 
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(appContext))
@@ -69,7 +77,7 @@ object LatexCompiler {
             val fileName = request.url.lastPathSegment ?: ""
 
             if (fileName == "swiftlatexpdftex.fmt") {
-                val stream = openFormatStream()
+                val stream = openFormatStream(appContext)
                 if (stream != null) {
                     return WebResourceResponse("application/octet-stream", null, 200, "OK", headersFor(fileName), stream)
                 }
@@ -139,8 +147,8 @@ object LatexCompiler {
             addJavascriptInterface(object {
                 @JavascriptInterface
                 fun hasValidFormat(): Boolean {
-                    val fmt = cachedFormatFile
-                    return fmt != null && fmt.exists() && fmt.length() > 500_000L
+                    val s = openFormatStream(appContext)
+                    return if (s != null) { s.close(); true } else { false }
                 }
 
                 @JavascriptInterface
